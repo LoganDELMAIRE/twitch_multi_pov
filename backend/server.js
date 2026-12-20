@@ -87,14 +87,10 @@ app.get('/api/twitch/search', async (req, res) => {
   }
 });
 
-// Servir les fichiers statiques en production
-if (process.env.NODE_ENV === 'production') {
-  app.use(express.static(path.join(__dirname, '../frontend/public')));
-  
-  app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, '../frontend/public', 'index.html'));
-  });
-}
+// Le frontend est servi par son propre conteneur nginx : ici, toute route inconnue renvoie un 404 JSON
+app.use((req, res) => {
+  res.status(404).json({ error: 'Route introuvable' });
+});
 
 const port = process.env.PORT || 3007;
 app.listen(port, () => {

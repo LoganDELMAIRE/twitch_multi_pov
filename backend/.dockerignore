@@ -1,0 +1,11 @@
+# Secrets : fournis au runtime par env_file (docker-compose)
+.env
+.env.*
+!.env.example
+
+# Installés dans l'image par npm install
+node_modules
+npm-debug.log*
+
+.git
+.vscode

@@ -19,4 +19,8 @@ RUN mkdir -p uploads && chmod 777 uploads
 EXPOSE 3007
 
 # Commande pour dmarrer l'application
+# Exécution sans root : seuls ces dossiers sont modifiables par l'application
+RUN mkdir -p uploads && chown -R node:node uploads
+USER node
+
 CMD ["npm", "start"]

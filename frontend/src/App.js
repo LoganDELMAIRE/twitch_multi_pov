@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
-import { TWITCH_CLIENT_ID, TWITCH_CLIENT_SECRET, TWITCH_REDIRECT_URI } from './config';
+import { TWITCH_CLIENT_ID, TWITCH_REDIRECT_URI, TWITCH_API_PROXY } from './config';
 import './components/styles/variables.css';
 import './components/styles/common.css';
 import './App.css';
@@ -72,7 +72,6 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [streamsPerRow, setStreamsPerRow] = useState(2);
-  const [accessToken, setAccessToken] = useState(null);
   const [userAccessToken, setUserAccessToken] = useState(null);
   const [userInfo, setUserInfo] = useState(null);
   const [theme, setTheme] = useState(() => {
@@ -82,31 +81,6 @@ function App() {
     }
     return 'dark';
   });
-
-  useEffect(() => {
-    const authenticate = async () => {
-      try {
-        const response = await fetch('https://id.twitch.tv/oauth2/token', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: new URLSearchParams({
-            client_id: TWITCH_CLIENT_ID,
-            client_secret: TWITCH_CLIENT_SECRET,
-            grant_type: 'client_credentials'
-          })
-        });
-        
-        const data = await response.json();
-        setAccessToken(data.access_token);
-      } catch (error) {
-        console.error('Erreur d\'authentification:', error);
-      }
-    };
-
-    authenticate();
-  }, []);
 
   // Charger les streams sauvegardés au démarrage
   useEffect(() => {
@@ -210,49 +184,12 @@ function App() {
     }
 
     try {
-      // D'abord, rechercher les chaînes
-      const searchResponse = await fetch(
-        `https://api.twitch.tv/helix/search/channels?query=${encodeURIComponent(query)}&first=10`,
-        {
-          headers: {
-            'Client-ID': TWITCH_CLIENT_ID,
-            'Authorization': `Bearer ${accessToken}`
-          }
-        }
-      );
-
-      const searchData = await searchResponse.json();
-      const channels = searchData.data;
-
-      // Récupérer les informations de stream pour ces chaînes
-      const streamsResponse = await fetch(
-        `https://api.twitch.tv/helix/streams?${channels.map(channel => `user_id=${channel.id}`).join('&')}`,
-        {
-          headers: {
-            'Client-ID': TWITCH_CLIENT_ID,
-            'Authorization': `Bearer ${accessToken}`
-          }
-        }
-      );
-
-      const streamsData = await streamsResponse.json();
-      const liveStreams = new Set(streamsData.data.map(stream => stream.user_id));
-
-      // Combiner et trier les résultats (live en premier)
-      const sortedResults = channels
-        .map(channel => ({
-          id: channel.id,
-          name: channel.display_name,
-          isLive: liveStreams.has(channel.id),
-          profileImage: channel.thumbnail_url
-        }))
-        .sort((a, b) => {
-          if (a.isLive && !b.isLive) return -1;
-          if (!a.isLive && b.isLive) return 1;
-          return 0;
-        });
-
-      setSuggestions(sortedResults);
+      const response = await fetch(`${TWITCH_API_PROXY}/api/twitch/search?query=${encodeURIComponent(query)}`);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const result = await response.json();
+      setSuggestions(result.data);
     } catch (error) {
       console.error('Erreur de recherche:', error);
       setSuggestions([]);
